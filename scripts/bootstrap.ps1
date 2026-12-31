@@ -169,12 +169,14 @@ wsl.exe -d $Distro -u root -- bash -lic "set -e; \
     cp -r '$wslRepo/.' ~/qhen-win-wizard/; \
     chmod +x ~/qhen-win-wizard/scripts/*.sh; \
     bash ~/qhen-win-wizard/scripts/provision.sh"
-if ($LASTEXITCODE -ne 0) {
+$provisionRc = $LASTEXITCODE   # saved now: the log copy below resets $LASTEXITCODE
+if ($provisionRc -ne 0) {
     # Copy the full build log to Windows Downloads so the user can find/share it
     # without digging through WSL. provision.sh always writes this log.
     $logName = 'qhen-provision.log'
-    wsl.exe -d $Distro -u root -- bash -lic "cp -f ~/.qhen-wizard/provision.log '$winDownloadsWsl/$logName' 2>/dev/null" | Out-Null
     $winLogPath = Join-Path $winDownloads $logName
+    Remove-Item $winLogPath -ErrorAction SilentlyContinue
+    wsl.exe -d $Distro -u root -- bash -lic "cp -f ~/.qhen-wizard/provision.log '$winDownloadsWsl/$logName' 2>/dev/null" | Out-Null
     Warn "The real reason is near the END of the build log, not this line."
     if (Test-Path $winLogPath) {
         Warn "Full log copied to your Downloads folder: $winLogPath"
@@ -183,7 +185,7 @@ if ($LASTEXITCODE -ne 0) {
         Warn "Full log (in WSL): ~/.qhen-wizard/provision.log"
         Warn "  or from Windows: \\wsl`$\$Distro\root\.qhen-wizard\provision.log"
     }
-    Die "Provisioning failed (exit $LASTEXITCODE). See the build log above."
+    Die "Provisioning failed (exit $provisionRc). See the log file named above."
 }
 
 # Step B: launch the XMB GUI server in its OWN visible WSL window (so it stays
