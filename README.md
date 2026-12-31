@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="screenshots/header.jpg" alt="Q-HEN Win Wizard: Android 15 on your PlayStation Portal" width="100%">
+</p>
+
 # Q-HEN Win Wizard
 
 A free Windows app that guides you through installing **Android 15** on your **PlayStation Portal**, one step at a time — no technical setup needed.
@@ -7,6 +11,15 @@ It handles the complicated parts for you and **pauses to confirm with you before
 📺 **Watch the full walkthrough video:** https://youtu.be/fI4yCMkxLgA
 
 ---
+
+## Screenshots
+
+| | |
+| :---: | :---: |
+| ![Welcome screen](screenshots/01-welcome.png) | ![Connecting the Portal](screenshots/02-connect.png) |
+| *Simple start screen* | *Clear instructions for every step* |
+| ![Install in progress](screenshots/03-progress.png) | ![Finished screen](screenshots/04-finished.png) |
+| *Live progress* | *All done* |
 
 ## ⚠️ Please read first
 
@@ -25,7 +38,7 @@ It handles the complicated parts for you and **pauses to confirm with you before
 
 ## How to use it
 
-1. Download this project (green **Code** button → **Download ZIP**) and unzip it.
+1. [Download the latest release](https://github.com/TheCDJohnson/qhen-win-wizard/releases/latest/download/qhen-win-wizard.zip) and unzip the whole folder.
 2. Double-click **`Install-QHEN.cmd`**.
 3. Follow the on-screen steps — the app tells you exactly what to do and when.
 4. At the end, run **`Sideload-GSI.cmd`** to finish the install over USB.
@@ -43,3 +56,9 @@ Built on the great work of the [Q-HEN](https://github.com/TheOfficialFloW/Q-HEN)
 ---
 
 ☕ Found this useful? **[Buy me a coffee](https://buymeacoffee.com/cdsretro)**
+
+<p align="center">
+  <a href="https://github.com/TheCDJohnson/qhen-win-wizard/releases/latest/download/qhen-win-wizard.zip"><img src="screenshots/download-button.png" alt="Download for Windows" width="260"></a>
+  <br>
+  <sub><a href="https://github.com/TheCDJohnson/qhen-win-wizard/releases/latest">Release notes</a></sub>
+</p>
