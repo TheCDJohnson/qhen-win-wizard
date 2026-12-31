@@ -309,9 +309,11 @@ def preflight(io):
                       capture_output=True).returncode != 0:
         missing.append("adb")
     if missing:
-        io.log("Missing tools — re-run provision.sh:", "r")
+        io.log("Setup did not finish, so these tools are missing:", "r")
         for m in missing:
             io.log("  - " + m, "r")
+        io.log("Close this window and double-click Install-QHEN.cmd again. "
+               "It picks up where setup left off.", "y")
         return False
     io.log("Preflight OK.", "g")
     return True

@@ -61,7 +61,7 @@ else
 fi
 
 # --- 3. Rust toolchain -------------------------------------------------------
-if ! command -v cargo >/dev/null 2>&1; then
+if ! command -v rustup >/dev/null 2>&1 && [ ! -x "$HOME/.cargo/bin/rustup" ]; then
     say "Installing Rust (rustup)..."
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
     # shellcheck disable=SC1091
@@ -69,26 +69,27 @@ if ! command -v cargo >/dev/null 2>&1; then
 fi
 # shellcheck disable=SC1091
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
-rustup default stable >/dev/null 2>&1 || true
-rustup target add aarch64-linux-android aarch64-unknown-linux-musl >/dev/null 2>&1 || true
+rustup default stable
+rustup target add aarch64-linux-android aarch64-unknown-linux-musl
 ok "Rust ready ($(rustc --version 2>/dev/null))."
 
 # --- 4. Android SDK + NDK (README pins build-tools 34, android-34, ndk r26d) --
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
-if [ ! -d "$ANDROID_HOME/ndk" ]; then
-    warn "Android SDK/NDK not found at $ANDROID_HOME."
-    warn "This is a large (several GB) download and is only needed to BUILD"
-    warn "the Q-HEN binaries from source."
-    read -rp "    Install the Android SDK/NDK now? [y/N] " a
-    if [[ "$a" =~ ^[Yy]$ ]]; then
-        say "Installing Android command-line tools + SDK/NDK..."
-        curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
-        "$HOME/.local/bin/android" sdk install \
-            "build-tools;34.0.0" "platforms;android-34" "ndk;26.3.11579264"
-        ok "Android SDK/NDK installed."
-    else
-        warn "Skipped. You can re-run provision.sh later to build from source."
-    fi
+sdk_ready() {
+    [ -x "$ANDROID_HOME/build-tools/34.0.0/aapt2" ] &&
+    [ -f "$ANDROID_HOME/platforms/android-34/android.jar" ] &&
+    [ -x "$ANDROID_HOME/ndk/26.3.11579264/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android33-clang" ]
+}
+if ! sdk_ready; then
+    say "Installing the Android SDK/NDK (required, about 800 MB to download)..."
+    say "Google's terms apply: https://developer.android.com/studio/terms"
+    curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+    "$HOME/.local/bin/android" --sdk="$ANDROID_HOME" sdk install \
+        "build-tools;34.0.0" "platforms;android-34" "ndk;26.3.11579264"
+    sdk_ready || die "The Android SDK/NDK did not install completely. Check your internet connection and free disk space, then run Install-QHEN.cmd again."
+    ok "Android SDK/NDK installed."
+else
+    ok "Android SDK/NDK already installed."
 fi
 grep -q 'ANDROID_HOME' "$HOME/.bashrc" 2>/dev/null || \
     echo "export ANDROID_HOME=\"$ANDROID_HOME\"" >> "$HOME/.bashrc"
@@ -102,14 +103,17 @@ else
 fi
 
 # --- 6. Build host + device artifacts ---------------------------------------
-if [ -d "$ANDROID_HOME/ndk" ] && [ ! -x "$QHEN_SRC/host/qhen_serve/qhen_serve" ]; then
+tools_built() {
+    [ -x "$QHEN_SRC/host/qhen_serve/qhen_serve" ] &&
+    [ -x "$QHEN_SRC/host/qhen_ota_build/qhen_ota_build" ]
+}
+if ! tools_built; then
     say "Building Q-HEN (this takes a while)..."
     ( cd "$QHEN_SRC" && cargo fetch --locked && ANDROID_HOME="$ANDROID_HOME" make -j"$(nproc)" )
+    tools_built || die "The build ended without producing the Q-HEN tools."
     ok "Build complete."
-elif [ -x "$QHEN_SRC/host/qhen_serve/qhen_serve" ]; then
-    ok "Q-HEN already built."
 else
-    warn "Skipping build (Android SDK/NDK not installed). Host tools unavailable."
+    ok "Q-HEN already built."
 fi
 
 # Record where things are, for the wizard.
