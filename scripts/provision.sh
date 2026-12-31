@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# provision.sh - runs INSIDE WSL (Ubuntu). Installs every Q-HEN prerequisite
+# exactly as the upstream README documents, clones the sources, and builds the
+# host + device artifacts. Idempotent: re-running skips what is already done.
+#
+# Mirrors: https://github.com/TheOfficialFloW/Q-HEN  (Prerequisites + Build)
+set -euo pipefail
+
+QHEN_SRC="${QHEN_SRC:-$HOME/q-hen-src}"
+EXPLOIT_SRC="${EXPLOIT_SRC:-$HOME/psportal-6.0.0-root}"
+STATE_DIR="$HOME/.qhen-wizard"
+mkdir -p "$STATE_DIR"
+
+say()  { printf '\033[36m[*] %s\033[0m\n' "$*"; }
+ok()   { printf '\033[32m[+] %s\033[0m\n' "$*"; }
+warn() { printf '\033[33m[!] %s\033[0m\n' "$*"; }
+die()  { printf '\033[31m[x] %s\033[0m\n' "$*" >&2; exit 1; }
+done_marker() { touch "$STATE_DIR/$1.done"; }
+is_done()     { [ -f "$STATE_DIR/$1.done" ]; }
+
+[ "$(uname -s)" = "Linux" ] || die "provision.sh must run inside WSL/Linux."
+
+# The bootstrap runs us as root (to avoid WSL's fragile first-run user setup),
+# so sudo is unnecessary then; fall back to sudo when run as a normal user.
+if [ "$(id -u)" -eq 0 ]; then SUDO=""; else SUDO="sudo"; fi
+
+# --- 1. System packages (README: Debian/Ubuntu list) -------------------------
+if ! is_done apt; then
+    say "Installing system packages${SUDO:+ (may prompt for your WSL sudo password)}..."
+    $SUDO apt update
+    $SUDO apt install -y \
+        build-essential git curl unzip xz-utils python3 \
+        clang llvm lld make e2fsprogs util-linux default-jdk adb \
+        network-manager dnsmasq-base iptables iw
+    done_marker apt
+    ok "System packages installed."
+else
+    ok "System packages already installed."
+fi
+
+# --- 2. mitmproxy 12.3+ (patched build supporting --emudhra, per README) -----
+# NOTE: the upstream README pins a specific tarball that accepts qhen_serve's
+# --emudhra flag. If that URL changes, update it here.
+if ! command -v mitmdump >/dev/null 2>&1; then
+    say "Installing mitmproxy 12.3.1..."
+    curl -fsSL https://downloads.mitmproxy.org/12.3.1/mitmproxy-12.3.1-linux-x86_64.tar.gz \
+        | $SUDO tar -xz -C /usr/bin
+    ok "mitmproxy installed."
+else
+    ok "mitmproxy already present ($(mitmdump --version 2>/dev/null | head -1))."
+fi
+
+# --- 3. Rust toolchain -------------------------------------------------------
+if ! command -v cargo >/dev/null 2>&1; then
+    say "Installing Rust (rustup)..."
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+    # shellcheck disable=SC1091
+    . "$HOME/.cargo/env"
+fi
+# shellcheck disable=SC1091
+[ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+rustup default stable >/dev/null 2>&1 || true
+rustup target add aarch64-linux-android aarch64-unknown-linux-musl >/dev/null 2>&1 || true
+ok "Rust ready ($(rustc --version 2>/dev/null))."
+
+# --- 4. Android SDK + NDK (README pins build-tools 34, android-34, ndk r26d) --
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
+if [ ! -d "$ANDROID_HOME/ndk" ]; then
+    warn "Android SDK/NDK not found at $ANDROID_HOME."
+    warn "This is a large (several GB) download and is only needed to BUILD"
+    warn "the Q-HEN binaries from source."
+    read -rp "    Install the Android SDK/NDK now? [y/N] " a
+    if [[ "$a" =~ ^[Yy]$ ]]; then
+        say "Installing Android command-line tools + SDK/NDK..."
+        curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/install.sh | bash
+        "$HOME/.local/bin/android" sdk install \
+            "build-tools;34.0.0" "platforms;android-34" "ndk;26.3.11579264"
+        ok "Android SDK/NDK installed."
+    else
+        warn "Skipped. You can re-run provision.sh later to build from source."
+    fi
+fi
+grep -q 'ANDROID_HOME' "$HOME/.bashrc" 2>/dev/null || \
+    echo "export ANDROID_HOME=\"$ANDROID_HOME\"" >> "$HOME/.bashrc"
+
+# --- 5. Clone Q-HEN sources --------------------------------------------------
+if [ ! -d "$QHEN_SRC/.git" ]; then
+    say "Cloning Q-HEN sources..."
+    git clone https://github.com/TheOfficialFloW/Q-HEN "$QHEN_SRC"
+else
+    ok "Q-HEN sources present at $QHEN_SRC."
+fi
+
+# --- 6. Build host + device artifacts ---------------------------------------
+if [ -d "$ANDROID_HOME/ndk" ] && [ ! -x "$QHEN_SRC/host/qhen_serve/qhen_serve" ]; then
+    say "Building Q-HEN (this takes a while)..."
+    ( cd "$QHEN_SRC" && cargo fetch --locked && ANDROID_HOME="$ANDROID_HOME" make -j"$(nproc)" )
+    ok "Build complete."
+elif [ -x "$QHEN_SRC/host/qhen_serve/qhen_serve" ]; then
+    ok "Q-HEN already built."
+else
+    warn "Skipping build (Android SDK/NDK not installed). Host tools unavailable."
+fi
+
+# Record where things are, for the wizard.
+cat > "$STATE_DIR/paths.env" <<EOF
+QHEN_SRC=$QHEN_SRC
+EXPLOIT_SRC=$EXPLOIT_SRC
+ANDROID_HOME=$ANDROID_HOME
+EOF
+
+ok "Provisioning finished."

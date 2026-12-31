@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q-HEN — PlayStation Portal</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <div id="bg"></div>
+  <div id="stars"></div>
+
+  <header id="topbar">
+    <div class="brand">Q&#8209;HEN&nbsp;<span>Installer</span></div>
+    <div id="clock">--:--</div>
+  </header>
+
+  <!-- XMB stage ribbon -->
+  <nav id="ribbon" aria-label="Steps"></nav>
+
+  <!-- Main content panel -->
+  <main id="panel">
+    <section id="welcome">
+      <h1>Android&nbsp;15 for PlayStation&nbsp;Portal</h1>
+      <p class="sub">A guided installer. It walks you through every step and
+         stops for your confirmation before anything risky.</p>
+      <div class="warn">
+        This wipes your Portal and requires an <b>original</b> model on firmware
+        <b>7.3.0 or earlier</b>. Never connect the Portal to unproxied Wi&#8209;Fi.
+      </div>
+      <button class="xbtn primary" id="startBtn">Start</button>
+      <details id="advanced">
+        <summary>Advanced: resume at a step</summary>
+        <select id="startAt"></select>
+        <button class="xbtn" id="startAtBtn">Start here</button>
+      </details>
+    </section>
+
+    <section id="stageview" hidden>
+      <div id="stageHead">
+        <span id="stageIcon">&#9679;</span>
+        <h2 id="stageName">&nbsp;</h2>
+        <span id="stageCount"></span>
+      </div>
+      <div id="progress"><div id="progressFill"></div></div>
+      <div id="busy" hidden><div class="busybar"></div><span>Working…</span></div>
+      <div id="cards"></div>
+      <div id="console" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <!-- Finished celebration -->
+  <div id="finish" hidden>
+    <div class="burst"></div>
+    <div class="fcard">
+      <div class="fcheck">&#10003;</div>
+      <h1>Android&nbsp;15 installed</h1>
+      <p>All steps completed. Reboot your PlayStation&nbsp;Portal and enjoy.</p>
+      <button class="xbtn primary" onclick="location.reload()">Done</button>
+    </div>
+  </div>
+
+  <!-- Prompt / dialog overlay -->
+  <div id="overlay" hidden>
+    <div id="dialog">
+      <div id="dlgInstr" hidden></div>
+      <div id="dlgText"></div>
+      <pre id="dlgSignal" hidden></pre>
+      <input id="dlgInput" hidden autocomplete="off">
+      <div id="dlgButtons"></div>
+    </div>
+  </div>
+
+  <footer id="hint">Not affiliated with Sony. Use at your own risk.</footer>
+  <script src="app.js"></script>
+</body>
+</html>
