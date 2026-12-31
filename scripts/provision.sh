@@ -103,9 +103,13 @@ else
 fi
 
 # --- 6. Build host + device artifacts ---------------------------------------
+# Newer Q-HEN stages binaries under build/host; older trees left them beside
+# the source. Accept either so a Q-HEN update does not break the check.
 tools_built() {
-    [ -x "$QHEN_SRC/host/qhen_serve/qhen_serve" ] &&
-    [ -x "$QHEN_SRC/host/qhen_ota_build/qhen_ota_build" ]
+    { [ -x "$QHEN_SRC/build/host/qhen_serve" ] ||
+      [ -x "$QHEN_SRC/host/qhen_serve/qhen_serve" ]; } &&
+    { [ -x "$QHEN_SRC/build/host/qhen_ota_build" ] ||
+      [ -x "$QHEN_SRC/host/qhen_ota_build/qhen_ota_build" ]; }
 }
 if ! tools_built; then
     say "Building Q-HEN (this takes a while)..."

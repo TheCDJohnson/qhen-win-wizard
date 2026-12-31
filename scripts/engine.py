@@ -29,8 +29,24 @@ if (STATE / "paths.env").exists():
 
 QHEN_SRC = Path(PATHS.get("QHEN_SRC", str(Path.home() / "q-hen-src")))
 EXPLOIT_SRC = Path(PATHS.get("EXPLOIT_SRC", str(Path.home() / "psportal-6.0.0-root")))
-SERVE = QHEN_SRC / "host/qhen_serve/qhen_serve"
-OTA = QHEN_SRC / "host/qhen_ota_build/qhen_ota_build"
+
+
+def qhen_bin(*rel):
+    """Resolve a Q-HEN binary across build-output layouts.
+
+    Newer Q-HEN stages everything under build/ (build/host/<name>,
+    build/android/<name>); older trees left binaries beside their source
+    (host/<name>/<name>, android/<name>/<name>). Return the first that
+    exists, else the first candidate so messages show a sensible path."""
+    cands = [QHEN_SRC / r for r in rel]
+    for c in cands:
+        if c.exists():
+            return c
+    return cands[0]
+
+
+SERVE = qhen_bin("build/host/qhen_serve", "host/qhen_serve/qhen_serve")
+OTA = qhen_bin("build/host/qhen_ota_build", "host/qhen_ota_build/qhen_ota_build")
 WWW = EXPLOIT_SRC / "build/www_fw73"
 SERVE_LOG = STATE / "serve.log"
 HOST_ENV = STATE / "host.env"
@@ -490,7 +506,8 @@ def stage_root(io):
 
 
 def stage_decrypt_fw(io):
-    dec = QHEN_SRC / "android/qhen_pup_decrypt/qhen_pup_decrypt"
+    dec = qhen_bin("build/android/qhen_pup_decrypt",
+                   "android/qhen_pup_decrypt/qhen_pup_decrypt")
     if not dec.exists():
         io.log(f"Missing device binary: {dec} (re-run provision.sh build).", "r")
         return False
@@ -524,7 +541,8 @@ def stage_decrypt_fw(io):
 
 
 def stage_unlock(io):
-    unlock = QHEN_SRC / "android/qhen_unlock/qhen_unlock"
+    unlock = qhen_bin("build/android/qhen_unlock",
+                      "android/qhen_unlock/qhen_unlock")
     if not unlock.exists():
         io.log(f"Missing device binary: {unlock} (re-run provision.sh build).", "r")
         return False
