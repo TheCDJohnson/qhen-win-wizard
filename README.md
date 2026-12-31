@@ -59,6 +59,8 @@ Built on the great work of the [Q-HEN](https://github.com/TheOfficialFloW/Q-HEN)
 
 <p align="center">
   <a href="https://github.com/TheCDJohnson/qhen-win-wizard/releases/latest/download/qhen-win-wizard.zip"><img src="screenshots/download-button.png" alt="Download for Windows" width="260"></a>
+  <br><br>
+  <a href="https://github.com/TheCDJohnson/qhen-win-wizard/releases"><img src="https://img.shields.io/github/downloads/TheCDJohnson/qhen-win-wizard/total?style=for-the-badge&label=downloads&color=6a4fd0&labelColor=2a1b52" alt="Total downloads"></a>
   <br>
   <sub><a href="https://github.com/TheCDJohnson/qhen-win-wizard/releases/latest">Release notes</a></sub>
 </p>
