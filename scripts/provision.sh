@@ -11,6 +11,16 @@ EXPLOIT_SRC="${EXPLOIT_SRC:-$HOME/psportal-6.0.0-root}"
 STATE_DIR="$HOME/.qhen-wizard"
 mkdir -p "$STATE_DIR"
 
+# Capture the whole run to a log so a failure can be diagnosed without relying
+# on terminal scrollback (users often lose it). Set QHEN_NO_TEE=1 to disable.
+LOG="$STATE_DIR/provision.log"
+if [ -z "${QHEN_NO_TEE:-}" ]; then
+    : > "$LOG"
+    exec > >(tee -a "$LOG") 2>&1
+fi
+# On any non-zero exit (set -e, a failed make, or die()), point at the log.
+trap 'rc=$?; if [ "$rc" -ne 0 ]; then printf "\033[31m[x] Provisioning failed (exit %s). Full log saved to: %s\033[0m\n" "$rc" "$LOG" >&2; fi' EXIT
+
 say()  { printf '\033[36m[*] %s\033[0m\n' "$*"; }
 ok()   { printf '\033[32m[+] %s\033[0m\n' "$*"; }
 warn() { printf '\033[33m[!] %s\033[0m\n' "$*"; }
