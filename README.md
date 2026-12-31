@@ -14,6 +14,15 @@ your device** until you confirm you've seen the right signal.
 > wizard deliberately does *not* auto-run the dangerous steps for you; it pauses
 > and makes you confirm. Read every prompt. Use at your own risk.
 
+## Screenshots
+
+| | |
+| :---: | :---: |
+| ![Welcome](screenshots/01-welcome.png) | ![Connect the Portal](screenshots/02-connect.png) |
+| *Guided start with safety warnings* | *Every step shows exactly what to do* |
+| ![In progress](screenshots/03-progress.png) | ![Finished](screenshots/04-finished.png) |
+| *Live log with the proxy's own signals* | *Done — Android 15 installed* |
+
 ## Why WSL2 and not a pure `.exe`?
 
 Q-HEN's core tools are **Linux-only by nature** and cannot be ported to Windows:
