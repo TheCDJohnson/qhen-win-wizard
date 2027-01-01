@@ -49,6 +49,47 @@ That's it. The whole thing takes about **15 minutes**.
 
 If setup stops early, a full log is saved to your **Downloads** folder as `qhen-provision.log` — the details are at the bottom of that file. Leave a comment on the [video](https://youtu.be/fI4yCMkxLgA) with it and I'll help.
 
+## FAQ
+
+### Setup fails right away with "enable virtual machine platform by running wsl.exe --install --no-distribution"
+Windows' **Virtual Machine Platform** feature (which WSL2 needs) isn't turned on yet.
+
+1. Open **PowerShell as Administrator** (right-click Start → **Terminal (Admin)**).
+2. Run:
+   ```
+   wsl --install --no-distribution
+   ```
+3. **Restart your PC.** This doesn't take effect until you reboot.
+4. Run `Install-QHEN.cmd` again. The first run installs Ubuntu and can take a while — be patient.
+
+If it *still* fails, you likely need to **enable virtualization in your PC's BIOS/UEFI** (look for Intel VT-x, AMD-V, or "SVM Mode"). Reboot into BIOS, turn it on, save, and try again.
+
+### It said it installed WSL but nothing happens / it asks me to reboot
+A fresh WSL install needs a **reboot** before Ubuntu can run. Restart Windows, then double-click `Install-QHEN.cmd` again. If needed, open PowerShell as Administrator and run `wsl --update` and `wsl --shutdown` first, then re-run the installer.
+
+### Stage 0 (Preflight): "Missing tools — qhen_serve / qhen_ota_build"
+Fixed in **v1.0.2+**. Download the [latest release](https://github.com/TheCDJohnson/qhen-win-wizard/releases/latest), unzip it, and run `Install-QHEN.cmd` again — it resumes where it left off.
+
+### Stage 5 (Decrypt): "adb connect … Connection refused" / "no devices/emulators found"
+The Portal wasn't reachable over the network at that moment.
+
+- On the Portal, check **Settings → Device Information → IP Address** and make sure it matches what the wizard is using (your router can hand out a new one).
+- Keep the Portal **awake, on the same Wi-Fi, and on the proxy** — don't let it sleep or reboot between steps.
+- Use **Advanced → resume at a step → Root (Stage 4)**, re-confirm `SHELL_OK`, and enter that exact IP. Continue once the device shows as connected.
+
+### Stage 7 (Build GSI): "Failed opening ZIP archive … Could not find EOCD"
+The downloaded GSI base image is incomplete or corrupt.
+
+1. Clear the cached downloads — open PowerShell and run:
+   ```
+   wsl -d Ubuntu -u root -- rm -rf /root/.cache/qhen
+   ```
+2. In the wizard, use **Advanced → resume at a step → Build Android 15 GSI (Stage 7)**.
+3. Let it re-download without interruption, and make sure you have a few GB of free disk space.
+
+### Where's the log when something fails?
+`qhen-provision.log` in your **Downloads** folder (for setup/build failures). The actual error is near the bottom.
+
 ## Credits
 
 Built on the great work of the [Q-HEN](https://github.com/TheOfficialFloW/Q-HEN) project — this is just a friendly Windows helper for it. Not affiliated with Sony.
