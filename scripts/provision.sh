@@ -100,7 +100,7 @@ grep -q 'ANDROID_HOME' "$HOME/.bashrc" 2>/dev/null || \
 # upstream commits build, then opens a PR to bump this value. Advanced users
 # can override it:  QHEN_REF=main  tracks the latest upstream (untested),
 # QHEN_REF=<commit> builds a specific one.
-QHEN_REF_DEFAULT="55be71df24a320ae010c7465e7482dab95f4f6a4"
+QHEN_REF_DEFAULT="db839667799056e4eff60c9bb96c64b1d9153929"
 QHEN_REF="${QHEN_REF:-$QHEN_REF_DEFAULT}"
 
 if [ ! -d "$QHEN_SRC/.git" ]; then
