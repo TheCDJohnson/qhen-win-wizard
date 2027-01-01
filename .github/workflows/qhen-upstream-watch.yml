@@ -1,0 +1,98 @@
+name: Watch Q-HEN upstream
+
+# Checks TheOfficialFloW/Q-HEN once a day. When upstream has a newer commit than
+# the one pinned in scripts/provision.sh, it runs the real provision.sh against
+# that commit on a clean Ubuntu runner (the same build users do). If it builds,
+# it opens a PR bumping the pin; if it fails, it opens an issue so you hear about
+# it before your users do. The pin is never changed automatically without a green
+# build, and merging is always manual.
+
+on:
+  schedule:
+    - cron: '37 6 * * *'   # 06:37 UTC daily (off-peak)
+  workflow_dispatch:        # allow running it by hand from the Actions tab
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: qhen-upstream-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout wizard
+        uses: actions/checkout@v4
+
+      - name: Compare pinned commit vs latest upstream
+        id: cmp
+        run: |
+          current="$(grep -oP 'QHEN_REF_DEFAULT="\K[0-9a-f]+' scripts/provision.sh || true)"
+          latest="$(git ls-remote https://github.com/TheOfficialFloW/Q-HEN refs/heads/main | cut -f1)"
+          echo "current=$current" | tee -a "$GITHUB_OUTPUT"
+          echo "latest=$latest"   | tee -a "$GITHUB_OUTPUT"
+          if [ -z "$latest" ] || [ -z "$current" ]; then
+            echo "state=error" | tee -a "$GITHUB_OUTPUT"
+          elif [ "$current" = "$latest" ]; then
+            echo "state=current" | tee -a "$GITHUB_OUTPUT"
+          else
+            echo "state=changed" | tee -a "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build latest upstream (real provision.sh)
+        id: build
+        if: steps.cmp.outputs.state == 'changed'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          QHEN_REF="${{ steps.cmp.outputs.latest }}" bash scripts/provision.sh 2>&1 | tail -n 500
+
+      - name: Open PR to bump the pin
+        if: steps.cmp.outputs.state == 'changed' && steps.build.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT: ${{ steps.cmp.outputs.current }}
+          LATEST: ${{ steps.cmp.outputs.latest }}
+        run: |
+          short="${LATEST:0:12}"
+          branch="qhen-bump-$short"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "Branch $branch already exists; nothing to do."; exit 0
+          fi
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          sed -i "s/QHEN_REF_DEFAULT=\"$CURRENT\"/QHEN_REF_DEFAULT=\"$LATEST\"/" scripts/provision.sh
+          git add scripts/provision.sh
+          git commit -m "Bump pinned Q-HEN to $short (CI-verified build)"
+          git push -u origin "$branch"
+          gh pr create --base main --head "$branch" \
+            --title "Bump pinned Q-HEN to $short" \
+            --body "Automated by the upstream watcher.
+
+          Upstream Q-HEN advanced to \`$LATEST\` and it built cleanly on a fresh Ubuntu runner via \`provision.sh\` (the host + device tools were produced).
+
+          **Before release:** the on-device steps (Stages 4-7) run against a real Portal and are not covered by CI, so give the flow a quick manual check before cutting a new release.
+
+          Previous pin: \`$CURRENT\`"
+
+      - name: Open an issue if upstream doesn't build
+        if: steps.cmp.outputs.state == 'changed' && steps.build.outcome == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LATEST: ${{ steps.cmp.outputs.latest }}
+        run: |
+          short="${LATEST:0:12}"
+          title="Upstream Q-HEN $short does not build"
+          if gh issue list --state open --search "$short in:title" | grep -q "$short"; then
+            echo "An issue for $short is already open."; exit 0
+          fi
+          gh issue create --title "$title" --body "Automated by the upstream watcher.
+
+          Upstream Q-HEN advanced to \`$LATEST\`, but \`provision.sh\` failed to build it on CI. The pin in \`scripts/provision.sh\` was left unchanged, so installs keep working on the last good commit.
+
+          Build log: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

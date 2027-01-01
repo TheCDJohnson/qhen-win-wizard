@@ -94,12 +94,41 @@ fi
 grep -q 'ANDROID_HOME' "$HOME/.bashrc" 2>/dev/null || \
     echo "export ANDROID_HOME=\"$ANDROID_HOME\"" >> "$HOME/.bashrc"
 
-# --- 5. Clone Q-HEN sources --------------------------------------------------
+# --- 5. Clone / update Q-HEN sources -----------------------------------------
+# Pin to a tested upstream commit so every install builds the same known-good
+# version. CI (see .github/workflows/qhen-upstream-watch.yml) verifies newer
+# upstream commits build, then opens a PR to bump this value. Advanced users
+# can override it:  QHEN_REF=main  tracks the latest upstream (untested),
+# QHEN_REF=<commit> builds a specific one.
+QHEN_REF_DEFAULT="55be71df24a320ae010c7465e7482dab95f4f6a4"
+QHEN_REF="${QHEN_REF:-$QHEN_REF_DEFAULT}"
+
 if [ ! -d "$QHEN_SRC/.git" ]; then
     say "Cloning Q-HEN sources..."
     git clone https://github.com/TheOfficialFloW/Q-HEN "$QHEN_SRC"
 else
     ok "Q-HEN sources present at $QHEN_SRC."
+fi
+
+say "Selecting Q-HEN $QHEN_REF ..."
+before="$(git -C "$QHEN_SRC" rev-parse HEAD 2>/dev/null || echo none)"
+git -C "$QHEN_SRC" fetch --quiet origin || warn "Could not reach GitHub; using the Q-HEN already here."
+if git -C "$QHEN_SRC" checkout --quiet "$QHEN_REF" 2>/dev/null; then
+    # A branch (e.g. QHEN_REF=main) needs a fast-forward to its latest commit;
+    # a pinned commit is detached and this is a harmless no-op.
+    git -C "$QHEN_SRC" merge --ff-only --quiet "origin/$QHEN_REF" 2>/dev/null || true
+elif git -C "$QHEN_SRC" checkout --quiet -B _qhen_pin "origin/$QHEN_REF" 2>/dev/null; then
+    :
+else
+    die "Cannot select Q-HEN ref '$QHEN_REF'. Check the value or your internet connection."
+fi
+after="$(git -C "$QHEN_SRC" rev-parse HEAD 2>/dev/null || echo none)"
+if [ "$before" != "$after" ]; then
+    QHEN_CHANGED=1
+    ok "Q-HEN is at $after"
+else
+    QHEN_CHANGED=0
+    ok "Q-HEN already at $after"
 fi
 
 # --- 6. Build host + device artifacts ---------------------------------------
@@ -111,7 +140,7 @@ tools_built() {
     { [ -x "$QHEN_SRC/build/host/qhen_ota_build" ] ||
       [ -x "$QHEN_SRC/host/qhen_ota_build/qhen_ota_build" ]; }
 }
-if ! tools_built; then
+if [ "$QHEN_CHANGED" = 1 ] || ! tools_built; then
     say "Building Q-HEN (this takes a while)..."
     ( cd "$QHEN_SRC" && cargo fetch --locked && ANDROID_HOME="$ANDROID_HOME" make -j"$(nproc)" )
     tools_built || die "The build ended without producing the Q-HEN tools."
