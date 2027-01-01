@@ -98,6 +98,40 @@ def run(cmd, cwd=None, check=True):
         return False
 
 
+def adb_state(ip):
+    """adb state for ip:5555 ('device'/'offline'/'unauthorized') or None.
+    `adb connect` can exit 0 even on 'Connection refused', so check devices."""
+    try:
+        out = subprocess.run(["adb", "devices"], capture_output=True,
+                             text=True, timeout=15).stdout
+    except Exception:
+        return None
+    for line in out.splitlines():
+        line = line.strip()
+        if line.startswith(f"{ip}:5555"):
+            parts = line.split()
+            return parts[1] if len(parts) > 1 else None
+    return None
+
+
+def adb_wait_ready(ip, attempts=6, delay=3):
+    """Connect and confirm the Portal is really present before continuing."""
+    for i in range(attempts):
+        run(["adb", "connect", f"{ip}:5555"], check=False)
+        st = adb_state(ip)
+        if st == "device":
+            run(["adb", "devices"], check=False)
+            return True
+        if st in ("offline", "unauthorized"):
+            p(f"Portal shows as '{st}'; reconnecting ({i + 1}/{attempts})...", "y")
+            run(["adb", "disconnect", f"{ip}:5555"], check=False)
+        else:
+            p(f"No response from the Portal at {ip}:5555 yet "
+              f"({i + 1}/{attempts})...", "y")
+        time.sleep(delay)
+    return False
+
+
 def show_manual(lines):
     """Print commands/actions the user should run/do themselves in another window."""
     rule()
@@ -343,13 +377,19 @@ def stage_root():
     if not ip:
         p("No IP entered.", "r")
         return False
-    ok = run(["adb", "connect", f"{ip}:5555"])
-    run(["adb", "root"])
-    ok = run(["adb", "connect", f"{ip}:5555"]) and ok
+    run(["adb", "connect", f"{ip}:5555"], check=False)
+    run(["adb", "root"], check=False)
+    time.sleep(3)
+    if not adb_wait_ready(ip):
+        p(f"Could not reach the Portal at {ip}:5555 over the network.", "r")
+        p("Make sure it is awake, on the same Wi-Fi, still on the proxy, and "
+          "that you saw SHELL_OK. Check its IP in Settings -> Device "
+          "Information, then run this step again.", "r")
+        return False
     PATHS["PORTAL_IP"] = ip
     (STATE / "paths.env").write_text(
         "\n".join(f"{k}={v}" for k, v in PATHS.items()) + "\n")
-    return ok
+    return True
 
 
 def stage_decrypt_fw():
@@ -358,6 +398,12 @@ def stage_decrypt_fw():
                    "android/qhen_pup_decrypt/qhen_pup_decrypt")
     if not dec.exists():
         p(f"Missing device binary: {dec} (re-run provision.sh build).", "r")
+        return False
+    ip = PATHS.get("PORTAL_IP")
+    if ip and not adb_wait_ready(ip, attempts=4):
+        p(f"Lost the connection to the Portal at {ip}:5555.", "r")
+        p("Wake it, keep it on the same Wi-Fi and on the proxy, then re-run "
+          "the Root step.", "r")
         return False
     url = ("http://dwc.dl.playstation.net/dwc/prod/M1zrjgm2VFNiAdesQ9RJWXY5ILZkhE0o/"
            "package/2026_1116/"

@@ -165,6 +165,48 @@ def _host_env(key):
     return None
 
 
+def _adb_state(ip):
+    """adb's state for ip:5555 ('device'/'offline'/'unauthorized') or None.
+
+    `adb connect` prints 'connected' or 'Connection refused' but often still
+    exits 0, so its return code can't be trusted. `adb devices` is the source
+    of truth for whether a device is really usable."""
+    try:
+        out = subprocess.run(["adb", "devices"], capture_output=True,
+                             text=True, timeout=15).stdout
+    except Exception:
+        return None
+    for line in out.splitlines():
+        line = line.strip()
+        if line.startswith(f"{ip}:5555"):
+            parts = line.split()
+            return parts[1] if len(parts) > 1 else None
+    return None
+
+
+def adb_wait_ready(io, ip, attempts=6, delay=3):
+    """Connect to the Portal over TCP and confirm a device is actually present.
+
+    Returns True only once `adb devices` reports ip:5555 as 'device'. This is
+    what keeps a 'Connection refused' (Portal asleep/rebooted/wrong IP) from
+    being mistaken for success and failing confusingly at a later stage."""
+    for i in range(attempts):
+        io.run(["adb", "connect", f"{ip}:5555"])
+        st = _adb_state(ip)
+        if st == "device":
+            io.run(["adb", "devices"])
+            return True
+        if st in ("offline", "unauthorized"):
+            io.log(f"Portal shows as '{st}'; reconnecting "
+                   f"(attempt {i + 1}/{attempts})...", "y")
+            io.run(["adb", "disconnect", f"{ip}:5555"])
+        else:
+            io.log(f"No response from the Portal at {ip}:5555 yet "
+                   f"(attempt {i + 1}/{attempts})...", "y")
+        time.sleep(delay)
+    return False
+
+
 def read_portal_ip():
     """The proxy logs '[+] Portal connected: <ip>' the first time the Portal
     talks to it. Return the most recent one so Stage 4 can pre-fill the IP."""
@@ -493,16 +535,22 @@ def stage_root(io):
     if not ip:
         io.log("No IP entered.", "r")
         return False
-    # adb root restarts adbd; reconnect after a short pause.
-    ok = io.run(["adb", "connect", f"{ip}:5555"])
+    # adb root restarts adbd; connect, elevate, then VERIFY a live device.
+    io.run(["adb", "connect", f"{ip}:5555"])
     io.run(["adb", "root"])
     time.sleep(3)
-    ok = io.run(["adb", "connect", f"{ip}:5555"]) and ok
-    if ok:
-        io.run(["adb", "devices"])
+    if not adb_wait_ready(io, ip):
+        io.danger([
+            f"Could not reach the Portal at {ip}:5555 over the network.",
+            "The Portal must be awake, on the same Wi-Fi, still on the proxy,",
+            "and you must have seen '[REPORT] raw.verdict: SHELL_OK'.",
+            "Check its current IP under Settings -> Device Information, then",
+            "resume this step: Advanced -> resume at a step -> Root.",
+        ])
+        return False
     PATHS["PORTAL_IP"] = ip
     _save_paths()
-    return ok
+    return True
 
 
 def stage_decrypt_fw(io):
@@ -510,6 +558,15 @@ def stage_decrypt_fw(io):
                    "android/qhen_pup_decrypt/qhen_pup_decrypt")
     if not dec.exists():
         io.log(f"Missing device binary: {dec} (re-run provision.sh build).", "r")
+        return False
+    # Make sure the Portal is still reachable before pushing anything.
+    ip = PATHS.get("PORTAL_IP")
+    if ip and not adb_wait_ready(io, ip, attempts=4):
+        io.danger([
+            f"Lost the connection to the Portal at {ip}:5555.",
+            "Wake the Portal, keep it on the same Wi-Fi and on the proxy, then",
+            "resume from Root: Advanced -> resume at a step -> Root.",
+        ])
         return False
     url = ("http://dwc.dl.playstation.net/dwc/prod/M1zrjgm2VFNiAdesQ9RJWXY5ILZkhE0o/"
            "package/2026_1116/"
