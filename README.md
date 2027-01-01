@@ -51,6 +51,9 @@ If setup stops early, a full log is saved to your **Downloads** folder as `qhen-
 
 ## FAQ
 
+### Windows Defender / antivirus flags the download
+Earlier versions bundled Google's `adb.exe`, which some antivirus engines flag as a **false positive** (it scans clean on VirusTotal). As of **v1.0.5** no such binary is included — the tool uses the adb inside WSL, and the USB sideload step downloads Google's official platform-tools on demand. If an older copy was flagged, delete it and grab the latest release.
+
 ### Setup fails right away with "enable virtual machine platform by running wsl.exe --install --no-distribution"
 Windows' **Virtual Machine Platform** feature (which WSL2 needs) isn't turned on yet.
 

@@ -2,3 +2,6 @@ __pycache__/
 *.pyc
 *.zip
 .qhen-wizard/
+
+# Bundled adb was removed (AV false positives); fetched on demand instead
+winadb/
